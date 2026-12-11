@@ -15,6 +15,7 @@
 #include <FL/fl_ask.H>
 #include <FL/fl_draw.H>
 #include <FL/fl_utf8.h>
+#include <FL/filename.H>  // fl_open_uri：关于框里的 GitHub 链接
 
 #include <algorithm>
 #include <chrono>
@@ -245,8 +246,45 @@ std::string github_slug(const std::string &text) {
   return out;
 }
 
-/// 菜单栏：下拉菜单弹出期间套用 FLTK 经典菜单外观（灰底、深蓝选中条、
-/// 14pt、凸边框），和右键弹出的上下文菜单完全一致——FLTK 的下拉样式
+/// 关于框里的可点击链接：蓝色 + 下划线 + 手型光标，点开浏览器
+class LinkBox : public Fl_Box {
+ public:
+  LinkBox(int X, int Y, int W, int H, const char *url)
+      : Fl_Box(X, Y, W, H, url), url_(url) {
+    box(FL_FLAT_BOX);
+    labelfont(FL_HELVETICA);
+    align(FL_ALIGN_LEFT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+  }
+
+  void draw() override {
+    Fl_Box::draw();
+    fl_color(labelcolor());
+    fl_font(labelfont(), labelsize());
+    const int tw = int(fl_width(label() ? label() : ""));
+    fl_line(x(), y() + h() - 3, x() + tw + 2, y() + h() - 3);
+  }
+
+  int handle(int e) override {
+    switch (e) {
+      case FL_ENTER:
+        fl_cursor(FL_CURSOR_HAND);
+        return 1;
+      case FL_LEAVE:
+        fl_cursor(FL_CURSOR_DEFAULT);
+        return 1;
+      case FL_PUSH:
+        fl_open_uri(url_.c_str());
+        return 1;
+      default:
+        return Fl_Box::handle(e);
+    }
+  }
+
+ private:
+  std::string url_;
+};
+
+/// 菜单栏：下拉菜单弹出期间套用 FLTK 经典菜单外观（灰底、深蓝选中条、/// 14pt、凸边框），和右键弹出的上下文菜单完全一致——FLTK 的下拉样式
 /// 跟着菜单栏控件自身的 color/selection_color/textsize 走，而这些属性
 /// 同时也画菜单栏本身，所以只能在弹出（模态，handle 返回时已关闭）的
 /// 前后临时切换。
@@ -3844,11 +3882,39 @@ void AppWindow::show_about() {
   char buf[512];
   std::snprintf(buf, sizeof buf,
                 "mdpad %s\n\nMarkdown 查看与编辑工具\n作者：龙五\n版权所有 © 2026 龙五\n"
-                "GitHub：https://github.com/wune5/mdpad\n"
                 "渲染控件：pmd（fltk-pmd）\n界面：FLTK %d.%d.%d",
                 MDPAD_VERSION, FL_API_VERSION / 10000, (FL_API_VERSION / 100) % 100,
                 FL_API_VERSION % 100);
-  fl_message("%s", buf);
+
+  // 自绘小对话框（fl_message 是纯文本，放不了可点击链接）
+  Fl_Window win(420, 228, "关于 mdpad");
+  win.begin();
+  // 图标照抄 fl_message 的画法（白底圆 i：Times Bold 34、蓝色）
+  Fl_Box icon(FL_THIN_UP_BOX, 15, 22, 50, 50, "i");
+  icon.labelfont(FL_TIMES_BOLD);
+  icon.labelsize(34);
+  icon.color(FL_WHITE);
+  icon.labelcolor(FL_BLUE);
+  Fl_Box text(85, 22, 320, 120, buf);
+  text.labelsize(13);
+  text.labelfont(FL_HELVETICA);
+  text.align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE);
+  Fl_Box llabel(85, 150, 72, 20, "GitHub：");
+  llabel.labelsize(13);
+  llabel.labelfont(FL_HELVETICA);
+  llabel.align(FL_ALIGN_LEFT | FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+  LinkBox link(158, 150, 245, 20, "https://github.com/wune5/mdpad");
+  link.labelsize(13);
+  link.labelcolor(dark_ ? mdpad::ui_colors(true).accent : mdpad::ui_colors(false).accent);
+  Fl_Button close(322, 186, 82, 28, "Close");
+  close.labelsize(13);
+  close.callback([](Fl_Widget *w, void *) { w->window()->hide(); });
+  win.end();
+  win.resizable(nullptr);
+  win.callback([](Fl_Widget *w, void *) { w->hide(); });
+  win.set_modal();
+  win.show();
+  while (win.shown()) Fl::wait();  // 同 fl_message 的模态等待
 }
 
 void AppWindow::dev_about() { show_about(); }
