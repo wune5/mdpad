@@ -14,6 +14,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configure
         run: cmake -S . -B build
@@ -36,10 +38,25 @@ jobs:
           Compress-Archive -Path "build/pkgtmp/*" -DestinationPath $zip.FullName -Force
           Remove-Item build/pkgtmp -Recurse -Force
 
+      - name: Changelog
+        shell: pwsh
+        run: |
+          $prev = git describe --tags --abbrev=0 "HEAD^" 2>$null
+          if ($prev) {
+            $log = git log --pretty=format:'* %s' "$prev..HEAD" | Where-Object { $_ -notmatch '^\* (release [0-9.]+)$' }
+          } else {
+            $log = git log --pretty=format:'* %s' | Where-Object { $_ -notmatch '^\* (release [0-9.]+)$' }
+          }
+          $log | Out-File build/notes.txt -Encoding utf8
+          if ($prev) {
+            Add-Content build/notes.txt ""
+            Add-Content build/notes.txt "**Full Changelog**: https://github.com/wune5/mdpad/compare/$prev...$env:GITHUB_REF_NAME"
+          }
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             build/mdpad-*-win64.zip
             build/mdpad-*-win64-full.zip
-          generate_release_notes: true
+          body_path: build/notes.txt
