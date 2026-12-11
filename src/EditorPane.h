@@ -65,7 +65,6 @@ class EditorPane : public Fl_Group {
 
   bool dirty() const { return dirty_; }
   void dirty(bool v) { dirty_ = v; }
-
   void apply_theme(bool dark, int size_delta = 0);
 
   /// 套用/取消一个格式。有选区就作用在选区上，否则作用在当前行或光标处。
@@ -86,6 +85,9 @@ class EditorPane : public Fl_Group {
 
   pmd::MdView *view_ = nullptr;
   std::string path_;
+  /// 磁盘上的版本（加载/保存时记录）。改动后与它比对：一致就不脏——
+  /// 撤销回原文（Ctrl+Z 到底）时脏标记自动消失，关闭也不再问保存。
+  std::string saved_text_;
   std::string codepage_ = "UTF-8";
   std::string eol_ = "\n";
   bool bom_ = false;

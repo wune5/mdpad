@@ -138,7 +138,8 @@ EditorPane::EditorPane(int X, int Y, int W, int H) : Fl_Group(X, Y, W, H) {
   };
   v->on_change = [this] {
     if (loading_) return;
-    dirty_ = true;
+    // 内容与磁盘版本一致（比如撤销回原文）就不算脏
+    dirty_ = view_->source() != saved_text_;
     if (on_change) on_change();
   };
   resizable(v);
@@ -162,6 +163,7 @@ bool EditorPane::load(const std::string &path, std::string *err) {
   codepage_ = d.codepage;
   eol_ = d.eol;
   bom_ = d.bom;
+  saved_text_ = d.text;
   dirty_ = false;
   if (on_change) on_change();
   return true;
@@ -183,6 +185,7 @@ bool EditorPane::finish_save(const std::string &path, std::string *err) {
   if (!mdpad::save_doc(path, view_->source(), bom_, codepage_, eol_, err)) return false;
   path_ = path;
   view_->base_dir(mdpad::dir_name(path).c_str());
+  saved_text_ = view_->source();
   dirty_ = false;
   if (on_change) on_change();
   return true;
@@ -200,6 +203,7 @@ void EditorPane::new_document(const char *welcome) {
   codepage_ = "UTF-8";
   eol_ = "\n";
   bom_ = false;
+  saved_text_ = welcome ? welcome : "";
   dirty_ = false;
   if (on_change) on_change();
 }

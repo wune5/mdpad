@@ -2431,6 +2431,16 @@ bool AppWindow::run_format_selftest() {
     reload_file();
     ok &= expect("reload: 内容回到磁盘版本", v->source(), "磁盘版本");
     ok &= expect("reload: 重载后不再脏", editor_->dirty() ? "1" : "0", "0");
+
+    // 撤销回原文（磁盘版本）时脏标记要自动消失——关闭才不会多问一次保存
+    editor_->new_document();  // 先甩掉上一段的撤销历史
+    ok &= expect("undo-clean: 打开测试文件", editor_->load(rp, &err) ? "ok" : "fail", "ok");
+    v->select_all();
+    editor_->apply_format(Fmt::Bold);
+    ok &= expect("undo-clean: 改动已置脏", editor_->dirty() ? "1" : "0", "1");
+    v->undo();
+    ok &= expect("undo-clean: 撤销回磁盘版本", v->source(), "磁盘版本");
+    ok &= expect("undo-clean: 撤销后不再脏", editor_->dirty() ? "1" : "0", "0");
     std::remove(rp.c_str());
   }
 
