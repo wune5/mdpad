@@ -135,7 +135,7 @@ class AppWindow : public Fl_Double_Window {
   // --- 多 tab ---
   /// 新 pane 的公共初始化：挂 on_change/拖放/链接/右键回调，加进窗口
   void setup_pane(EditorPane *p);
-  /// 标签标题（文件名 + 脏标记）
+  /// 标签标题（文件名；脏标记由 TabBar 按 Item.dirty 另画）
   static std::string tab_title(EditorPane *p);
   /// 用 tabs_ 当前状态刷新 TabBar 显示
   void refresh_tabs();

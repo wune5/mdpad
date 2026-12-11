@@ -45,7 +45,8 @@ int TabBar::tab_rect(int idx, int &x0, int &x1) const {
   int total = 0;
   std::vector<int> ws(items_.size(), 0);
   for (size_t i = 0; i < items_.size(); ++i) {
-    const int tw = int(fl_width(items_[i].title.c_str())) + 1;
+    const int tw = int(fl_width(items_[i].title.c_str())) + 1 +
+                   (items_[i].dirty ? int(fl_width(" *")) : 0);
     ws[i] = std::min(kTabMaxW, kPadX * 2 + kCloseW + tw);
     total += ws[i];
   }
@@ -190,17 +191,21 @@ void TabBar::draw() {
     fl_line(ccx - 3, ccy - 3, ccx + 3, ccy + 3);
     fl_line(ccx - 3, ccy + 3, ccx + 3, ccy - 3);
 
-    // 标题（截断到关闭按钮左侧，放不下加省略号）
+    // 标题（截断到关闭按钮左侧，放不下加省略号）；脏标记 * 永远保留在
+    // 末尾——标题再长也不能把它挤掉，否则看不出文档改没改
     const int tx = x0 + kPadX;
     const int tw_avail = cx0 - tx - 2;
     fl_color(cur ? c.text : c.muted);
+    const std::string suffix = items_[i].dirty ? " *" : "";
     std::string shown = items_[i].title;
-    if (tw_avail > 8 && int(fl_width(shown.c_str())) > tw_avail) {
+    if (tw_avail > 8 &&
+        int(fl_width((shown + suffix).c_str())) > tw_avail) {
       while (shown.size() > 3 &&
-             int(fl_width((shown + "...").c_str())) > tw_avail)
+             int(fl_width((shown + "..." + suffix).c_str())) > tw_avail)
         shown.resize(shown.size() - 1);
       shown += "...";
     }
+    shown += suffix;
     fl_draw(shown.c_str(), tx, top, tw_avail, bh,
             FL_ALIGN_LEFT | FL_ALIGN_CENTER);
   }

@@ -343,9 +343,8 @@ void AppWindow::setup_pane(EditorPane *p) {
 
 std::string AppWindow::tab_title(EditorPane *p) {
   if (!p) return {};
-  std::string t = p->path().empty() ? "未命名" : mdpad::file_name(p->path());
-  if (p->dirty()) t += " *";
-  return t;
+  // 只放文件名；脏标记由 TabBar 按 Item.dirty 另画（截断时不会被吃掉）
+  return p->path().empty() ? "未命名" : mdpad::file_name(p->path());
 }
 
 void AppWindow::refresh_tabs() {

@@ -16,8 +16,8 @@
 class TabBar : public Fl_Group {
  public:
   struct Item {
-    std::string title;  ///< 已处理好的显示文本（含脏标记）
-    bool dirty = false;
+    std::string title;  ///< 已处理好的显示文本（不含脏标记）
+    bool dirty = false; ///< 脏标记：末尾画 " *"，标题截断时也保留
   };
 
   TabBar(int X, int Y, int W, int H);
