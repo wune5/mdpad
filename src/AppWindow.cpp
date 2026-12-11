@@ -245,6 +245,33 @@ std::string github_slug(const std::string &text) {
   return out;
 }
 
+/// 菜单栏：下拉菜单弹出期间套用 FLTK 经典菜单外观（灰底、深蓝选中条、
+/// 14pt、凸边框），和右键弹出的上下文菜单完全一致——FLTK 的下拉样式
+/// 跟着菜单栏控件自身的 color/selection_color/textsize 走，而这些属性
+/// 同时也画菜单栏本身，所以只能在弹出（模态，handle 返回时已关闭）的
+/// 前后临时切换。
+class MenuBar : public Fl_Menu_Bar {
+ public:
+  Fl_Color theme_bg = FL_GRAY;          ///< 主题面板色（apply_theme 更新）
+  Fl_Color theme_sel = FL_SELECTION_COLOR;
+  int theme_textsize = 13;
+
+  int handle(int e) override {
+    if (e == FL_PUSH || e == FL_KEYBOARD) {
+      color(FL_GRAY);
+      selection_color(FL_SELECTION_COLOR);
+      textsize(FL_NORMAL_SIZE);
+      const int r = Fl_Menu_Bar::handle(e);
+      color(theme_bg);
+      selection_color(theme_sel);
+      textsize(theme_textsize);
+      redraw();
+      return r;
+    }
+    return Fl_Menu_Bar::handle(e);
+  }
+};
+
 }  // namespace
 
 AppWindow *AppWindow::instance_ = nullptr;
@@ -283,8 +310,9 @@ AppWindow::~AppWindow() {
 }
 
 void AppWindow::build_ui() {
-  menu_ = new Fl_Menu_Bar(0, 0, w(), kMenuH);
+  menu_ = new MenuBar(0, 0, w(), kMenuH);
   menu_->box(FL_FLAT_BOX);
+  menu_->menu_box(FL_UP_BOX);  // 下拉弹层带凸边框（菜单栏本身仍是平的）
   menu_->labelsize(13);
   menu_->textsize(13);
   menu_->textfont(FL_HELVETICA);
@@ -683,6 +711,11 @@ void AppWindow::apply_theme() {
   menu_->color(c.panel);
   menu_->textcolor(c.text);
   menu_->selection_color(c.accent);
+  if (auto *mb = static_cast<MenuBar *>(menu_)) {
+    mb->theme_bg = c.panel;
+    mb->theme_sel = c.accent;
+    mb->theme_textsize = 13;
+  }
   restyle_toolbar();
   if (tabbar_) tabbar_->apply_theme(dark_);
   for (EditorPane *p : tabs_) p->apply_theme(dark_, zoom_);
@@ -3807,9 +3840,11 @@ void AppWindow::cb_write_em(Fl_Widget *, void *v) {
 void AppWindow::show_about() {
   // 注意：Fl::version() 在 FLTK 1.4 里返回 double（1.3 才是 const char*），
   // 直接 "%s" 它等于把浮点数当指针解引用——之前「关于」一点就崩就是它。
-  char buf[256];
+  char buf[512];
   std::snprintf(buf, sizeof buf,
-                "mdpad %s\n\nMarkdown 查看与编辑工具\n作者：龙五\n版权所有 © 2026 龙五\n渲染控件：pmd（fltk-pmd）\n界面：FLTK %d.%d.%d",
+                "mdpad %s\n\nMarkdown 查看与编辑工具\n作者：龙五\n版权所有 © 2026 龙五\n"
+                "GitHub：https://github.com/wune5/mdpad\n"
+                "渲染控件：pmd（fltk-pmd）\n界面：FLTK %d.%d.%d",
                 MDPAD_VERSION, FL_API_VERSION / 10000, (FL_API_VERSION / 100) % 100,
                 FL_API_VERSION % 100);
   fl_message("%s", buf);
