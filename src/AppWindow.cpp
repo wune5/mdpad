@@ -252,6 +252,7 @@ std::string github_slug(const std::string &text) {
 /// 前后临时切换。
 class MenuBar : public Fl_Menu_Bar {
  public:
+  MenuBar(int X, int Y, int W, int H) : Fl_Menu_Bar(X, Y, W, H) {}
   Fl_Color theme_bg = FL_GRAY;          ///< 主题面板色（apply_theme 更新）
   Fl_Color theme_sel = FL_SELECTION_COLOR;
   int theme_textsize = 13;
