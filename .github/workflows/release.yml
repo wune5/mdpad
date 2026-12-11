@@ -25,12 +25,12 @@ jobs:
         run: cpack -C Release
         working-directory: build
 
-      - name: Split packages (lite / with-dll)
+      - name: Split packages (lite / full)
         shell: pwsh
         run: |
           $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(mdpad VERSION ([0-9.]+)\)').Matches[0].Groups[1].Value
-          Move-Item "build/mdpad-$ver-win64.zip" "build/mdpad-$ver-win64-with-dll.zip"
-          Expand-Archive "build/mdpad-$ver-win64-with-dll.zip" build/pkgtmp
+          Move-Item "build/mdpad-$ver-win64.zip" "build/mdpad-$ver-win64-full.zip"
+          Expand-Archive "build/mdpad-$ver-win64-full.zip" build/pkgtmp
           Get-ChildItem build/pkgtmp -Filter *.dll -Recurse | Remove-Item
           Compress-Archive -Path "build/pkgtmp/*" -DestinationPath "build/mdpad-$ver-win64.zip" -Force
           Remove-Item build/pkgtmp -Recurse -Force
@@ -40,5 +40,5 @@ jobs:
         with:
           files: |
             build/mdpad-*-win64.zip
-            build/mdpad-*-win64-with-dll.zip
+            build/mdpad-*-win64-full.zip
           generate_release_notes: true
