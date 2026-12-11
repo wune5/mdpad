@@ -28,11 +28,12 @@ jobs:
       - name: Split packages (lite / full)
         shell: pwsh
         run: |
-          $ver = (Select-String -Path CMakeLists.txt -Pattern 'project\(mdpad VERSION ([0-9.]+)\)').Matches[0].Groups[1].Value
-          Move-Item "build/mdpad-$ver-win64.zip" "build/mdpad-$ver-win64-full.zip"
-          Expand-Archive "build/mdpad-$ver-win64-full.zip" build/pkgtmp
+          $zip = Get-Item "build/mdpad-*-win64.zip" | Select-Object -First 1
+          $fullZip = $zip.FullName -replace '\.zip$', '-full.zip'
+          Move-Item $zip.FullName $fullZip
+          Expand-Archive $fullZip build/pkgtmp
           Get-ChildItem build/pkgtmp -Filter *.dll -Recurse | Remove-Item
-          Compress-Archive -Path "build/pkgtmp/*" -DestinationPath "build/mdpad-$ver-win64.zip" -Force
+          Compress-Archive -Path "build/pkgtmp/*" -DestinationPath $zip.FullName -Force
           Remove-Item build/pkgtmp -Recurse -Force
 
       - name: Create Release
