@@ -37,4 +37,46 @@ mdpad.exe --version         打印版本号
 - 文件编码保留原样：UTF-8 / GBK、CRLF / LF、有无 BOM，存回去都不变。
 - 停手 2 秒会自动保存（仅限已经有文件名的文档），可在 `文件 → 自动保存` 关掉。
 - 主题、字号、侧栏开关等设置记在 `%APPDATA%\mdpad` 下。
-- 目录里的 `msvcp140.dll`、`vcruntime140*.dll` 这些是 Visual C++ 运行时，本机没装也能跑就靠它们，不要删。
+
+---
+
+## English
+
+A lightweight Markdown viewer and editor for Windows, in the spirit of Typora: the body text is rendered as you write, and the source markers (`**`, `# `, `` ` ``) only show up in the paragraph your cursor is in.
+
+### Usage
+
+Double-click `mdpad.exe` to start with a blank document, or drop a `.md` file onto the window or onto the exe icon.
+
+| Action | Shortcut |
+|---|---|
+| Open / Save / Save As / New | `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+N` |
+| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |
+| Find / Replace | `Ctrl+F` / `Ctrl+H` |
+| Bold / Italic / Inline code / Link | `Ctrl+B` / `Ctrl+I` / ``Ctrl+` `` / `Ctrl+K` |
+| Heading 1–6 / Body text | `Ctrl+1` … `Ctrl+6` / `Ctrl+0` |
+| Strikethrough / Bullet list / Numbered list / Quote | `Ctrl+Shift+X` / `Ctrl+Shift+U` / `Ctrl+Shift+O` / `Ctrl+Shift+Q` |
+| Code block / Table / Horizontal rule | `Ctrl+Shift+C` / `Ctrl+Shift+T` / `Ctrl+Shift+R` |
+| Export HTML / Copy as HTML | `Ctrl+Shift+E` / — |
+| Source mode (raw view) | `Ctrl+/` |
+| Source markers / Typewriter scrolling / Sidebar | `Ctrl+F10` / `Ctrl+F11` / `Ctrl+F9` |
+| Zoom in / out / Actual size | `Ctrl+=` / `Ctrl+-` / — |
+
+Images: drag them in, paste, or use `Edit → Insert Image…`. Images are copied to an `images/` folder next to the document and referenced with relative paths.
+
+### Command line
+
+```
+mdpad.exe [file]            open a file
+mdpad.exe --console [file]  attach a console window for logs
+mdpad.exe --help            list all options
+mdpad.exe --version         print version
+```
+
+### Notes
+
+- Requires 64-bit Windows 10 or later.
+- File encoding is preserved as-is: UTF-8 / GBK, CRLF / LF, with or without BOM — saving never changes it.
+- Auto-saves 2 seconds after you stop typing (only for documents that already have a file name); can be turned off under `File → Auto Save`.
+- Settings such as theme, font size and sidebar visibility are stored under `%APPDATA%\mdpad`.
+

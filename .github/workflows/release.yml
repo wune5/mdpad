@@ -1,0 +1,32 @@
+name: Release
+
+# 推 v* tag 自动打版：构建 → CPack 打包 → 挂到 GitHub Release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build
+
+      - name: Build
+        run: cmake --build build --config Release --target mdpad
+
+      - name: Package
+        run: cpack -C Release
+        working-directory: build
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/mdpad-*-win64.zip
+          generate_release_notes: true
