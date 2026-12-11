@@ -1,0 +1,42 @@
+# ---> C++
+# Compiled Object files
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.dll
+
+# Compiled Static libraries
+# 注意：prebuilt/ 里的静态库是随仓库发布的，见末尾的否定规则
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# ---> Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---> mdpad
+build/
+build-*/
+*.bmp
+*-log.txt
+blog.txt
+*.zip
+*.png
+_CPack_Packages/
+
+# 发布产物
+publish/
+
+# 例外：prebuilt/ 静态包必须提交
+!prebuilt/**/*.lib
