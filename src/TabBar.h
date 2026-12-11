@@ -29,6 +29,7 @@ class TabBar : public Fl_Group {
 
   std::function<void(int)> on_switch;  ///< 点了第 idx 个 tab
   std::function<void(int)> on_close;   ///< 要关闭第 idx 个（× / 中键）
+  std::function<void(int)> on_context; ///< 右键第 idx 个 tab（宿主弹上下文菜单）
   std::function<void()> on_new;        ///< 双击空白处新建
 
   void apply_theme(bool dark);

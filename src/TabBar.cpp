@@ -124,6 +124,10 @@ int TabBar::handle(int e) {
         if (on_close) on_close(t);
         return 1;
       }
+      if (Fl::event_button() == 3 && t >= 0) {  // 右键：交给宿主弹菜单
+        if (on_context) on_context(t);
+        return 1;
+      }
       if (Fl::event_button() != 1) return 1;
       if (t < 0) {
         if (Fl::event_clicks() && on_new) on_new();  // 双击空白新建

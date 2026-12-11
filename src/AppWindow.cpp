@@ -294,6 +294,7 @@ void AppWindow::build_ui() {
   tabbar_ = new TabBar(0, kMenuH + kToolH, w(), kTabH);
   tabbar_->on_switch = [this](int idx) { switch_to(idx); };
   tabbar_->on_close = [this](int idx) { close_tab(idx); };
+  tabbar_->on_context = [this](int idx) { show_tab_menu(idx); };
   tabbar_->on_new = [this] { new_doc(); };
 
   side_ = new Sidebar(0, kMenuH + kToolH + kTabH, side_w_,
@@ -508,13 +509,14 @@ void AppWindow::build_menu() {
   menu_->add("&文件/关闭标签页", FL_COMMAND + 'w', cb_close_tab, this);
   menu_->add("&文件/重新加载", FL_F + 5, cb_reload, this);
   {
-    // 打开文件所在目录（资源管理器里选中该文件）；未命名/空白标签置灰
-    const int idx =
-        menu_->add("&文件/打开文件目录", 0, cb_open_dir, this, FL_MENU_DIVIDER);
-    if (editor_ && !editor_->path().empty())
-      menu_->mode(idx, FL_MENU_DIVIDER);
-    else
-      menu_->mode(idx, FL_MENU_DIVIDER | FL_MENU_INACTIVE);
+    // 打开文件所在目录（资源管理器里选中该文件）、复制文件路径；
+    // 未命名/空白标签置灰
+    const int idx = menu_->add("&文件/打开文件目录", 0, cb_open_dir, this);
+    const int idx2 = menu_->add("&文件/复制文件路径", 0, cb_copy_path, this,
+                                FL_MENU_DIVIDER);
+    const bool has_file = editor_ && !editor_->path().empty();
+    menu_->mode(idx, has_file ? 0 : FL_MENU_INACTIVE);
+    menu_->mode(idx2, has_file ? FL_MENU_DIVIDER : FL_MENU_DIVIDER | FL_MENU_INACTIVE);
   }
   idx_autosave_ = menu_->add("&文件/自动保存", 0, cb_autosave, this, FL_MENU_TOGGLE);
   menu_->add("&文件/导出 HTML…", FL_COMMAND + FL_SHIFT + 'e', cb_export_html, this);
@@ -1286,10 +1288,9 @@ void AppWindow::pick_recent(int index) {
   open_path(recent_[size_t(index - 1)]);
 }
 
-/// 在资源管理器里打开当前文件所在目录并选中文件。
+/// 在资源管理器里打开文件所在目录并选中文件。
 /// explorer /select 只认反斜杠路径，宽字符要单独转。
-void AppWindow::open_containing_dir() {
-  const std::string p = editor_ ? editor_->path() : std::string();
+void AppWindow::open_containing_dir(const std::string &p) {
   if (p.empty()) return;
 #ifdef _WIN32
   std::string win = p;
@@ -1306,7 +1307,19 @@ void AppWindow::open_containing_dir() {
 }
 
 void AppWindow::cb_open_dir(Fl_Widget *, void *v) {
-  static_cast<AppWindow *>(v)->open_containing_dir();
+  AppWindow *self = static_cast<AppWindow *>(v);
+  if (self->editor_) self->open_containing_dir(self->editor_->path());
+}
+
+void AppWindow::copy_file_path(EditorPane *p) {
+  if (!p || p->path().empty()) return;
+  Fl::copy(p->path().c_str(), int(p->path().size()), 1);
+  toast("文件路径已复制");
+}
+
+void AppWindow::cb_copy_path(Fl_Widget *, void *v) {
+  AppWindow *self = static_cast<AppWindow *>(v);
+  self->copy_file_path(self->editor_);
 }
 
 void AppWindow::reload_file() {
@@ -1335,6 +1348,85 @@ void AppWindow::reload_file() {
 
 void AppWindow::cb_reload(Fl_Widget *, void *v) {
   static_cast<AppWindow *>(v)->reload_file();
+}
+
+void AppWindow::reload_tab(int idx) {
+  if (idx < 0 || idx >= int(tabs_.size())) return;
+  EditorPane *p = tabs_[size_t(idx)];
+  const std::string path = p->path();
+  if (path.empty()) {
+    toast("当前文档还没有保存过，没有可重新加载的文件");
+    return;
+  }
+  if (p->dirty() && !quiet_) {
+    // 无人值守会话（quiet）没有用户可问，视为已确认——自检也走这条路
+    if (fl_choice("「%s」有未保存的修改，重新加载会丢弃这些修改。", "取消", "重新加载",
+                  nullptr, mdpad::file_name(path).c_str()) != 1)
+      return;
+  }
+  std::string err;
+  if (!p->load(path, &err)) {
+    show_error("重新加载失败：\n" + path + "\n\n" + err);
+    return;
+  }
+  refresh_tabs();  // 脏标记随重载清零
+  if (p == editor_) {
+    rebuild_outline();
+    update_title();
+    update_status();
+    editor_->view()->take_focus();
+    toast("已从磁盘重新加载");
+  }
+}
+
+void AppWindow::show_tab_menu(int idx) {
+  if (idx < 0 || idx >= int(tabs_.size())) return;
+  EditorPane *p = tabs_[size_t(idx)];
+  const bool has_file = !p->path().empty();
+
+  enum { TReload = 1, TOpenDir, TCopyPath, TClose };
+  struct Entry {
+    int act;
+    const char *label;
+    bool en;
+    bool div_after;
+  };
+  const Entry defs[] = {
+      {TReload, "刷新", has_file, false},
+      {TOpenDir, "打开文件目录", has_file, false},
+      {TCopyPath, "复制文件路径", has_file, true},
+      {TClose, "关闭标签页", true, false},
+  };
+
+  // popup 返回前这些得活着：label 指向 labels，items 在栈上
+  std::vector<std::string> labels;
+  labels.reserve(std::size(defs));
+  std::vector<Fl_Menu_Item> items;
+  items.reserve(std::size(defs) + 1);
+  for (const Entry &de : defs) {
+    labels.push_back(de.label);
+    Fl_Menu_Item mi;
+    std::memset(&mi, 0, sizeof mi);
+    mi.text = labels.back().c_str();
+    mi.flags = de.en ? 0 : FL_MENU_INACTIVE;
+    if (de.div_after) mi.flags |= FL_MENU_DIVIDER;
+    mi.user_data_ = reinterpret_cast<void *>(static_cast<intptr_t>(de.act));
+    items.push_back(mi);
+  }
+  Fl_Menu_Item term;
+  std::memset(&term, 0, sizeof term);
+  items.push_back(term);
+
+  const Fl_Menu_Item *picked =
+      items.data()->popup(Fl::event_x(), Fl::event_y());
+  if (!picked) return;  // 点了菜单外面
+  switch (int(reinterpret_cast<intptr_t>(picked->user_data_))) {
+    case TReload: reload_tab(idx); break;
+    case TOpenDir: open_containing_dir(p->path()); break;
+    case TCopyPath: copy_file_path(p); break;
+    case TClose: close_tab(idx); break;
+    default: break;
+  }
 }
 
 /// 在首/末两个标题块之间反复跳转，每轮处理几帧事件后再回读滚动位置。

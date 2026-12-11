@@ -143,6 +143,10 @@ class AppWindow : public Fl_Double_Window {
   void switch_to(int idx);
   /// 关闭第 idx 个 tab（有改动先询问）；最后一个关闭 = 复用为空白文档
   void close_tab(int idx);
+  /// tab 右键菜单（刷新 / 打开文件目录 / 复制文件路径 / 关闭）
+  void show_tab_menu(int idx);
+  /// 从磁盘重读第 idx 个 tab 的文件，丢弃该 tab 未保存的修改（会先确认）
+  void reload_tab(int idx);
   /// 找已打开的同路径 tab；没有返回 -1（路径完全一致视为同一文件）
   int tab_of_path(const std::string &path) const;
   /// 可复用的空白 tab（无路径、无改动）；没有返回 -1
@@ -204,8 +208,11 @@ class AppWindow : public Fl_Double_Window {
   /// 从磁盘重读当前文件，丢弃未保存的修改（会先确认）
   void reload_file();
   static void cb_reload(Fl_Widget *, void *);
-  void open_containing_dir();
+  /// 把 path 复制进剪贴板（tab 右键菜单 / 文件菜单共用）；空路径忽略
+  void copy_file_path(EditorPane *p);
+  void open_containing_dir(const std::string &path);
   static void cb_open_dir(Fl_Widget *, void *);
+  static void cb_copy_path(Fl_Widget *, void *);
   static void cb_undo(Fl_Widget *, void *);
   static void cb_redo(Fl_Widget *, void *);
   static void cb_cut(Fl_Widget *, void *);
