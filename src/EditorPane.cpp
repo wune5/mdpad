@@ -146,12 +146,16 @@ EditorPane::EditorPane(int X, int Y, int W, int H) : Fl_Group(X, Y, W, H) {
   end();
 }
 
-bool EditorPane::load(const std::string &path, std::string *err) {
+bool EditorPane::load(const std::string &path, std::string *err, bool keep_view) {
   const mdpad::LoadedDoc d = mdpad::load_doc(path);
   if (!d.ok) {
     if (err) *err = d.error;
     return false;
   }
+  // 重新加载场景：记住旧视图状态，load 完按内容是否变化选择恢复方式
+  const int old_scroll = keep_view ? view_->scroll_position() : 0;
+  const int old_caret = keep_view ? view_->caret_offset() : 0;
+  const std::string old_text = keep_view ? saved_text_ : std::string();
   loading_ = true;
   view_->set_markdown(d.text.data(), int(d.text.size()));
   view_->base_dir(mdpad::dir_name(path).c_str());
@@ -165,6 +169,18 @@ bool EditorPane::load(const std::string &path, std::string *err) {
   bom_ = d.bom;
   saved_text_ = d.text;
   dirty_ = false;
+  if (keep_view) {
+    if (old_text == d.text) {
+      // 内容没变：像素级恢复。先落光标再定滚动，最后一次调用说了算
+      view_->set_caret_offset(old_caret);
+      view_->scroll_to(old_scroll);
+    } else {
+      // 文件被外部改过：布局变了，按源码偏移锚定光标（set_caret_offset
+      // 内部会钳制超界偏移），再让视图跟随到光标处
+      view_->set_caret_offset(old_caret);
+      view_->scroll_to_caret();
+    }
+  }
   if (on_change) on_change();
   return true;
 }

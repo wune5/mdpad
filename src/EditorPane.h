@@ -52,7 +52,9 @@ class EditorPane : public Fl_Group {
 
   pmd::MdView *view() const { return view_; }
 
-  bool load(const std::string &path, std::string *err);
+  /// 加载文件。keep_view 为 true 时（重新加载已打开的文件）保留视图位置：
+  /// 内容没变按像素精确恢复滚动和光标；被外部改过则按光标偏移锚定。
+  bool load(const std::string &path, std::string *err, bool keep_view = false);
   bool save(std::string *err);
   bool save_as(const std::string &path, std::string *err);
   void new_document(const char *welcome = nullptr);

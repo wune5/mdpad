@@ -119,6 +119,8 @@ class MdView : public Fl_Group {
   void select_all();
   /// 选区文本：纯文本，不含 Markdown 标记；表格用 \t 分列、\n 分行。
   std::string selection_text() const;
+  /// 复制：剪贴板放选区的**源码切片**（含 reveal 态看到的 Markdown 标记，
+  /// 和剪切/删除按源码区间操作一致）；端点映射不了时退回纯文本。
   void copy_selection();
 
   /// 选区对应的源码字节区间 [from, to)。
@@ -126,7 +128,7 @@ class MdView : public Fl_Group {
   /// 「给选区套 `**`」「剪切」这类源码级操作必须用它。
   /// 没有选区，或端点落在无法映射的位置（表格分隔符、块尾之后）时返回 false。
   bool selection_source_range(int *from, int *to) const { return selection_offsets(from, to); }
-  /// 剪切：先把选区按纯文本复制出去，再从源码里删掉它。
+  /// 剪切：先把选区按源码切片复制出去（同 copy_selection），再从源码里删掉它。
   void cut_selection();
   /// 把系统剪贴板的内容粘到光标处（和 Ctrl+V 同一条路径，结果走 FL_PASTE）。
   void paste_clipboard() { Fl::paste(*this, 1); }

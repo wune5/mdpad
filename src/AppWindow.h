@@ -190,6 +190,8 @@ class AppWindow : public Fl_Double_Window {
   void show_preview();
   /// 把当前文档的 HTML 片段放进剪贴板
   void copy_html();
+  /// 把选区按纯文本（不含 Markdown 标记）放进剪贴板
+  void copy_plain();
   void pick_recent(int index);
   void quit();
 
@@ -202,6 +204,7 @@ class AppWindow : public Fl_Double_Window {
   static void cb_export_pdf(Fl_Widget *, void *);
   static void cb_preview(Fl_Widget *, void *);
   static void cb_copy_html(Fl_Widget *, void *);
+  static void cb_copy_plain(Fl_Widget *, void *);
   static void cb_insert_image(Fl_Widget *, void *);
   static void cb_quit(Fl_Widget *, void *);
   static void cb_recent(Fl_Widget *, void *);

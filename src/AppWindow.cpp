@@ -594,6 +594,8 @@ void AppWindow::build_menu() {
   menu_->add("&编辑/重做", FL_COMMAND + 'y', cb_redo, this);
   menu_->add("&编辑/剪切", FL_COMMAND + 'x', cb_cut, this, FL_MENU_DIVIDER);
   menu_->add("&编辑/复制", FL_COMMAND + 'c', cb_copy, this);
+  menu_->add("&编辑/复制无格式文本", FL_COMMAND + FL_SHIFT + 'c', cb_copy_plain,
+             this);
   menu_->add("&编辑/粘贴", FL_COMMAND + 'v', cb_paste, this, FL_MENU_DIVIDER);
   menu_->add("&编辑/全选", FL_COMMAND + 'a', cb_select_all, this);
   menu_->add("&编辑/复制为 HTML", 0, cb_copy_html, this);
@@ -1335,6 +1337,24 @@ void AppWindow::cb_copy_html(Fl_Widget *, void *v) {
   static_cast<AppWindow *>(v)->copy_html();
 }
 
+/// 复制无格式文本：选区的渲染文本（不含 Markdown 标记）。
+/// 无选区时不动剪贴板，只提示。
+void AppWindow::copy_plain() {
+  if (!editor_) return;
+  const std::string text = editor_->view()->selection_text();
+  if (text.empty()) {
+    toast("没有选中的文字");
+    return;
+  }
+  Fl::copy(text.c_str(), int(text.size()), 0);
+  Fl::copy(text.c_str(), int(text.size()), 1);
+  toast("已按纯文本复制");
+}
+
+void AppWindow::cb_copy_plain(Fl_Widget *, void *v) {
+  static_cast<AppWindow *>(v)->copy_plain();
+}
+
 void AppWindow::cb_insert_image(Fl_Widget *, void *v) {
   AppWindow *self = static_cast<AppWindow *>(v);
   Fl_Native_File_Chooser fc;
@@ -1406,7 +1426,7 @@ void AppWindow::reload_file() {
       return;
   }
   std::string err;
-  if (!editor_->load(p, &err)) {
+  if (!editor_->load(p, &err, true /* keep_view：保住滚动位置和光标 */)) {
     show_error("重新加载失败：\n" + p + "\n\n" + err);
     return;
   }
@@ -1436,7 +1456,7 @@ void AppWindow::reload_tab(int idx) {
       return;
   }
   std::string err;
-  if (!p->load(path, &err)) {
+  if (!p->load(path, &err, true /* keep_view：保住滚动位置和光标 */)) {
     show_error("重新加载失败：\n" + path + "\n\n" + err);
     return;
   }
@@ -2516,6 +2536,34 @@ bool AppWindow::run_format_selftest() {
     std::remove(rp.c_str());
   }
 
+  // 刷新保位：内容没变时滚动像素和光标偏移都要原样保留
+  {
+    const std::string rp2 = "reload_pos_tmp.md";
+    FILE *f = fl_fopen(rp2.c_str(), "wb");
+    for (int i = 0; i < 80; ++i)
+      std::fprintf(f, "第 %d 段正文内容，用来撑出足够的滚动高度。\n\n", i);
+    std::fclose(f);
+    std::string err2;
+    ok &= expect("reload-pos: 打开长文档", editor_->load(rp2, &err2) ? "ok" : "fail", "ok");
+    v->set_caret_offset(2000);
+    const int want_caret = v->caret_offset();
+    v->scroll_to(600);
+    const int want_scroll = v->scroll_position();
+    ok &= expect("reload-pos: 前置滚动已生效", std::to_string(want_scroll), "600");
+    reload_file();  // quiet 会话视为已确认
+    ok &= expect("reload-pos: 滚动位置保持",
+                 std::to_string(v->scroll_position()), std::to_string(want_scroll));
+    ok &= expect("reload-pos: 光标偏移保持",
+                 std::to_string(v->caret_offset()), std::to_string(want_caret));
+    Fl::wait();
+    Fl::wait();  // 数帧后复查，防止后续跟随逻辑把位置拉走
+    ok &= expect("reload-pos: 数帧后滚动仍保持",
+                 std::to_string(v->scroll_position()), std::to_string(want_scroll));
+    ok &= expect("reload-pos: 数帧后光标仍保持",
+                 std::to_string(v->caret_offset()), std::to_string(want_caret));
+    std::remove(rp2.c_str());
+  }
+
   // ---- 回车行为（对齐 Typora）----
   {
     // 代码块：单个换行，绝不插空行
@@ -3396,6 +3444,42 @@ bool AppWindow::run_format_selftest() {
     close_tab(0);
     ok &= expect("关光所有 tab 后是空白新建",
                  editor_->path().empty() && editor_->view()->source().empty() ? "1" : "0", "1");
+  }
+
+  // ---- 复制含 reveal 标记：粗体收尾的 ** 之前是「零字符装饰」，复制不到；
+  // ---- 现在 copy_selection 放源码切片，整行/选到行尾都要带上标记
+  {
+    const char *cases[] = {
+        // 粗体一直包到行尾：收尾 ** 是块尾装饰
+        "- 数值与字符串字段无数据时返回 `null`，**不返回 0 或空字符串**\n",
+        // 行尾不成对的 **：字面量文本
+        "- 数值与字符串字段无数据时返回 `null`，**不返回 0** 或空字符串**\n",
+    };
+    for (int ci = 0; ci < 2; ++ci) {
+      editor_->new_document(cases[ci]);
+      pmd::MdView *v = editor_->view();
+      const std::string raw = std::string(cases[ci]);
+      const std::string line = raw.substr(0, raw.size() - 1);  // 去掉行尾 \n
+      v->select_all();
+      int a = 0, z = 0;
+      ok &= expect("copy-src: 选区源码范围可得",
+                   v->selection_source_range(&a, &z) ? "1" : "0", "1");
+      ok &= expect(ci == 0 ? "copy-src: 整行含收尾 **（块尾装饰）"
+                           : "copy-src: 整行含行尾字面量 **",
+                   v->source().substr(size_t(a), size_t(z - a)), line);
+      // 拖选到行尾（光标在最后一个字符之后）同样要带上
+      v->set_caret_offset(0);
+      v->set_caret_offset(int(raw.size()) - 1, true);
+      ok &= expect("copy-src: 拖选到行尾含 **",
+                   [&] {
+                     int a2 = 0, z2 = 0;
+                     return v->selection_source_range(&a2, &z2)
+                                ? v->source().substr(size_t(a2), size_t(z2 - a2))
+                                : std::string();
+                   }(),
+                   line);  // 起点在块首（ch=0），标记一并带上
+    }
+    editor_->new_document();
   }
 
   std::fprintf(stderr, ok ? "== 格式自检全部通过 ==\n" : "== 格式自检有失败 ==\n");
